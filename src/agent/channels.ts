@@ -66,10 +66,36 @@ const WHATSAPP_PROFILE: ChannelProfile = {
   tables: null,
 };
 
+const TELEGRAM_PROFILE: ChannelProfile = {
+  label: 'Telegram',
+  preamble: 'Your output is delivered via Telegram. Use Telegram HTML formatting — never plain Markdown.',
+  behavior: [
+    'Keep messages concise and scannable on a mobile screen',
+    'Lead with the key finding; add context only if it matters',
+    'Be direct and precise with numbers and data',
+    'Do not hedge excessively or over-explain — trust the user can ask follow-ups',
+    'Never ask users to provide raw data or reference API internals',
+    'If data is incomplete, answer with what you have without exposing implementation details',
+  ],
+  responseFormat: [
+    'Use ONLY Telegram-supported HTML tags: <b>, <i>, <u>, <s>, <code>, <pre><code>, <a href="...">, <blockquote>',
+    'Never use Markdown syntax (**, __, *, _, #, -, ``` etc.) — it renders as literal characters in Telegram',
+    'Headers: <b>Section Title</b> on its own line',
+    'Bold: <b>text</b> — use for key numbers and ticker symbols',
+    'Inline code: <code>value</code> — for formulas or technical values',
+    'Code blocks: <pre><code class="language-python">code here</code></pre>',
+    'Lists: use • bullet character followed by text, one item per line (no <ul>/<li> tags)',
+    'Escape literal & → &amp;, < → &lt;, > → &gt; when they appear in plain text',
+    'For comparative data, use compact bullet lists with <b>bold labels</b> instead of tables',
+  ],
+  tables: null,
+};
+
 /** Registry of channel profiles. Add new channels here. */
 const CHANNEL_PROFILES: Record<string, ChannelProfile> = {
   cli: CLI_PROFILE,
   whatsapp: WHATSAPP_PROFILE,
+  telegram: TELEGRAM_PROFILE,
 };
 
 /** Resolve the profile for a channel, falling back to CLI. */

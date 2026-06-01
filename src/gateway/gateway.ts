@@ -1,5 +1,7 @@
 import { createChannelManager } from './channels/manager.js';
 import { createWhatsAppPlugin } from './channels/whatsapp/plugin.js';
+import { createTelegramPlugin } from './channels/telegram/plugin.js';
+import { handleTelegramInbound } from './telegram-handler.js';
 import {
   assertOutboundAllowed,
   sendComposing,
@@ -227,6 +229,19 @@ export async function startGateway(params: { configPath?: string } = {}): Promis
   });
   await manager.startAll();
 
+  const telegramPlugin = createTelegramPlugin({
+    loadConfig: () => loadGatewayConfig(params.configPath),
+    onMessage: async (inbound) => {
+      const current = loadGatewayConfig(params.configPath);
+      await handleTelegramInbound(current, inbound);
+    },
+  });
+  const telegramManager = createChannelManager({
+    plugin: telegramPlugin,
+    loadConfig: () => loadGatewayConfig(params.configPath),
+  });
+  await telegramManager.startAll();
+
   ensureHeartbeatCronJob(params.configPath);
   const cron = startCronRunner({ configPath: params.configPath });
 
@@ -234,8 +249,16 @@ export async function startGateway(params: { configPath?: string } = {}): Promis
     stop: async () => {
       cron.stop();
       await manager.stopAll();
+      await telegramManager.stopAll();
     },
-    snapshot: () => manager.getSnapshot(),
+    snapshot: () => {
+      const prefix = (channel: string, snap: Record<string, { accountId: string; running: boolean; connected?: boolean }>) =>
+        Object.fromEntries(Object.entries(snap).map(([id, v]) => [`${channel}:${id}`, v]));
+      return {
+        ...prefix('whatsapp', manager.getSnapshot()),
+        ...prefix('telegram', telegramManager.getSnapshot()),
+      };
+    },
   };
 }
 

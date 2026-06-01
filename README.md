@@ -13,6 +13,7 @@ Dexter is an autonomous financial research agent that thinks, plans, and learns 
 - [📊 How to Evaluate](#-how-to-evaluate)
 - [🐛 How to Debug](#-how-to-debug)
 - [📱 How to Use with WhatsApp](#-how-to-use-with-whatsapp)
+- [💬 How to Use with Telegram](#-how-to-use-with-telegram)
 - [🤝 How to Contribute](#-how-to-contribute)
 - [📄 License](#-license)
 
@@ -105,6 +106,9 @@ cp env.example .env
 # Web Search (Exa preferred, Tavily fallback)
 # EXASEARCH_API_KEY=your-exa-api-key
 # TAVILY_API_KEY=your-tavily-api-key
+
+# (Optional) Telegram gateway
+# TELEGRAM_BOT_TOKEN=your-telegram-bot-token
 ```
 
 ## 🚀 How to Run
@@ -175,6 +179,52 @@ bun run gateway
 Then open WhatsApp, go to your own chat (message yourself), and ask Dexter a question.
 
 For detailed setup instructions, configuration options, and troubleshooting, see the [WhatsApp Gateway README](src/gateway/channels/whatsapp/README.md).
+
+## 💬 How to Use with Telegram
+
+Chat with Dexter through a private Telegram bot. You send it a DM and Dexter replies directly in the conversation.
+
+### 1. Create a bot
+
+Open Telegram and start a chat with [@BotFather](https://t.me/BotFather). Send `/newbot`, follow the prompts, and copy the bot token you receive.
+
+### 2. Add the token to your environment
+
+```bash
+# In your .env file
+TELEGRAM_BOT_TOKEN=your-bot-token-here
+```
+
+### 3. Pair your Telegram account
+
+Run the pairing command:
+
+```bash
+bun run gateway:login:telegram
+```
+
+The terminal will display a one-time pairing message like:
+
+```
+Send this message to your bot on Telegram to complete setup:
+
+  /auth 47291830
+
+(Code expires in 5 minutes.)
+Waiting for pairing...
+```
+
+Open Telegram, find your bot, and send it that exact message (`/auth 47291830`). The bot will confirm pairing and save your Telegram user ID to `.dexter/gateway.json`. The pairing code expires after 5 minutes — re-run the command if it expires before you pair.
+
+### 4. Start the gateway
+
+```bash
+bun run gateway
+```
+
+Send your bot a DM in Telegram and Dexter will respond. The bot is DM-only — it ignores group chats.
+
+> **Access control:** Only paired users are allowed to chat with the bot. Anyone else who messages it will receive their Telegram user ID with instructions to get added. To manually add users, edit `.dexter/gateway.json` under `channels.telegram.allowFrom`.
 
 ## 🤝 How to Contribute
 

@@ -53,7 +53,7 @@
 - Type-check: `bun run typecheck`
 - Tests: `bun test`
 - Evals: `bun run src/evals/run.ts` (full) or `bun run src/evals/run.ts --sample 10` (sampled)
-- Gateway: `bun run gateway` (start WhatsApp gateway), `bun run gateway:login` (authenticate)
+- Gateway: `bun run gateway` (start WhatsApp + Telegram gateway), `bun run gateway:login` (WhatsApp auth), `bun run gateway:login:telegram` (Telegram pairing)
 - CI runs `bun run typecheck` and `bun test` on push/PR.
 
 ## Coding Style & Conventions
@@ -124,13 +124,15 @@ Tool registry: `src/tools/registry.ts`. Tools are conditionally included based o
 - Events: agent yields typed events (`tool_start`, `tool_end`, `thinking`, `answer_start`, `done`, etc.) for real-time UI updates.
 - Memory: `MemoryManager` (`src/memory/`) handles semantic search over past conversations and stored facts; flushed at end of session.
 
-## Gateway (WhatsApp)
+## Gateway (WhatsApp + Telegram)
 
 - Entry point: `src/gateway/index.ts`
-- Run: `bun run gateway`, authenticate: `bun run gateway:login`
-- Channel: WhatsApp via `@whiskeysockets/baileys`; implementation in `src/gateway/channels/whatsapp/`
-- Features: inbound/outbound message handling, session management, group chat (mention-activation), access control, routing
-- Uses the same agent core as the CLI; channel profile adapts formatting (concise for WhatsApp vs. richer for CLI)
+- Run: `bun run gateway`. Authenticate WhatsApp: `bun run gateway:login`. Pair Telegram: `bun run gateway:login:telegram`.
+- Channels implement the `ChannelPlugin` interface (`src/gateway/channels/types.ts`) and run under a generic `createChannelManager`:
+  - WhatsApp via `@whiskeysockets/baileys` — `src/gateway/channels/whatsapp/`
+  - Telegram via `grammy` (official Bot API) — `src/gateway/channels/telegram/`; DM-only. `TELEGRAM_BOT_TOKEN` in `.env`; `allowFrom` (user IDs) in `.dexter/gateway.json` under `channels.telegram`. Onboarding uses a one-time 8-digit pairing code (`/start <code>`). Inbound handler: `src/gateway/telegram-handler.ts`. Files sent to the bot download to `.dexter/uploads/` and the path is injected into the agent query.
+- Features: inbound/outbound message handling, session management, group chat (WhatsApp mention-activation), access control, routing
+- Uses the same agent core as the CLI; channel-agnostic routing (`resolveRoute`) and sessions (`runAgentForMessage`)
 
 ## Memory System
 
@@ -147,6 +149,7 @@ Tool registry: `src/tools/registry.ts`. Tools are conditionally included based o
 - Finance: `FINANCIAL_DATASETS_API_KEY`
 - Search: `EXASEARCH_API_KEY`, `PERPLEXITY_API_KEY`, `TAVILY_API_KEY`, `LANGSEARCH_API_KEY` (in fallback order)
 - X/Twitter: `X_BEARER_TOKEN` (enables `x_search` tool and `x-research` skill)
+- Telegram: `TELEGRAM_BOT_TOKEN` (enables the Telegram gateway channel)
 - Tracing: `LANGSMITH_API_KEY`, `LANGSMITH_ENDPOINT`, `LANGSMITH_PROJECT`, `LANGSMITH_TRACING`
 - Never commit `.env` files or real API keys.
 

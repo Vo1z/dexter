@@ -26,6 +26,14 @@ const WhatsAppAccountSchema = z.object({
   sendReadReceipts: z.boolean().optional().default(true),
 });
 
+const TelegramAccountSchema = z.object({
+  name: z.string().optional(),
+  enabled: z.boolean().optional().default(false),
+  // Telegram user IDs as strings, or '*' to allow anyone.
+  allowFrom: z.array(z.string()).optional().default([]),
+  uploadDir: z.string().optional(),
+});
+
 const HeartbeatConfigSchema = z
   .object({
     enabled: z.boolean().optional().default(false),
@@ -64,6 +72,7 @@ const GatewayConfigSchema = z.object({
           allowFrom: z.array(z.string()).optional(),
         })
         .optional(),
+      telegram: TelegramAccountSchema.optional(),
     })
     .optional(),
   bindings: z
@@ -109,6 +118,11 @@ export type GatewayConfig = {
       accounts: Record<string, z.infer<typeof WhatsAppAccountSchema>>;
       allowFrom: string[];
     };
+    telegram: {
+      enabled: boolean;
+      allowFrom: string[];
+      uploadDir?: string;
+    };
   };
   bindings: Array<{
     agentId: string;
@@ -132,6 +146,14 @@ export type WhatsAppAccountConfig = {
   sendReadReceipts: boolean;
 };
 
+export type TelegramAccountConfig = {
+  accountId: string;
+  name?: string;
+  enabled: boolean;
+  allowFrom: string[];
+  uploadDir: string;
+};
+
 export function getGatewayConfigPath(overridePath?: string): string {
   return overridePath ?? process.env.DEXTER_GATEWAY_CONFIG ?? DEFAULT_GATEWAY_PATH;
 }
@@ -141,7 +163,10 @@ export function loadGatewayConfig(overridePath?: string): GatewayConfig {
   if (!existsSync(path)) {
     return {
       gateway: { accountId: 'default', logLevel: 'info' },
-      channels: { whatsapp: { enabled: true, accounts: {}, allowFrom: [] } },
+      channels: {
+        whatsapp: { enabled: true, accounts: {}, allowFrom: [] },
+        telegram: { enabled: false, allowFrom: [] },
+      },
       bindings: [],
     };
   }
@@ -170,6 +195,11 @@ export function loadGatewayConfig(overridePath?: string): GatewayConfig {
         enabled: parsed.channels?.whatsapp?.enabled ?? true,
         accounts: parsed.channels?.whatsapp?.accounts ?? {},
         allowFrom: parsed.channels?.whatsapp?.allowFrom ?? [],
+      },
+      telegram: {
+        enabled: parsed.channels?.telegram?.enabled ?? false,
+        allowFrom: parsed.channels?.telegram?.allowFrom ?? [],
+        uploadDir: parsed.channels?.telegram?.uploadDir,
       },
     },
     bindings: parsed.bindings ?? [],
@@ -216,6 +246,32 @@ export function resolveWhatsAppAccount(
     groupPolicy: account.groupPolicy ?? 'disabled',
     groupAllowFrom: account.groupAllowFrom ?? [],
     sendReadReceipts: account.sendReadReceipts ?? true,
+  };
+}
+
+export function listTelegramAccountIds(cfg: GatewayConfig): string[] {
+  // Single-account channel; only active when enabled.
+  return cfg.channels.telegram.enabled ? [cfg.gateway.accountId] : [];
+}
+
+export function resolveTelegramAccount(
+  cfg: GatewayConfig,
+  accountId: string,
+): TelegramAccountConfig {
+  const telegram = cfg.channels.telegram;
+  // Telegram user IDs are plain integers; keep them as trimmed strings (no E.164 normalization).
+  const allowFrom = Array.from(
+    new Set(
+      (telegram.allowFrom ?? [])
+        .map((entry) => entry.trim())
+        .filter(Boolean),
+    ),
+  );
+  return {
+    accountId,
+    enabled: telegram.enabled,
+    allowFrom,
+    uploadDir: telegram.uploadDir ?? dexterPath('uploads'),
   };
 }
 

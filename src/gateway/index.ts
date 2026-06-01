@@ -96,6 +96,30 @@ async function run(): Promise<void> {
   const args = process.argv.slice(2);
   const command = args[0] ?? 'run';
 
+  if (command === 'login' && args[1] === 'telegram') {
+    const token = process.env.TELEGRAM_BOT_TOKEN;
+    if (!token) {
+      console.log('TELEGRAM_BOT_TOKEN is not set. Add it to your .env first.');
+      return;
+    }
+    const { loginTelegram } = await import('./channels/telegram/login.js');
+    const cfg = loadGatewayConfig();
+    await loginTelegram({
+      token,
+      onPaired: (userId) => {
+        cfg.channels.telegram = {
+          enabled: true,
+          allowFrom: [String(userId)],
+          uploadDir: cfg.channels.telegram?.uploadDir,
+        };
+        saveGatewayConfig(cfg);
+        const configPath = getGatewayConfigPath();
+        console.log(`Saved Telegram config to ${configPath}`);
+      },
+    });
+    return;
+  }
+
   if (command === 'login') {
     const cfg = loadGatewayConfig();
     const accountId = cfg.gateway.accountId ?? 'default';
