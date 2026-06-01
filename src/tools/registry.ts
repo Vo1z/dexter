@@ -14,6 +14,7 @@ import { GET_FINANCIALS_DESCRIPTION } from './finance/get-financials.js';
 import { GET_MARKET_DATA_DESCRIPTION } from './finance/get-market-data.js';
 import { READ_FILINGS_DESCRIPTION } from './finance/read-filings.js';
 import { SCREEN_STOCKS_DESCRIPTION } from './finance/screen-stocks.js';
+import { getOptionsChainYahoo, getAnalystRecommendationsYahoo, getDividendHistoryYahoo, getCompanyProfileYahoo, getIncomeStatementYahoo, getBalanceSheetYahoo, getCashFlowYahoo } from './finance/yahoo.js';
 import { heartbeatTool, HEARTBEAT_TOOL_DESCRIPTION } from './heartbeat/heartbeat-tool.js';
 import { cronTool, CRON_TOOL_DESCRIPTION } from './cron/cron-tool.js';
 import { memoryGetTool, MEMORY_GET_DESCRIPTION, memorySearchTool, MEMORY_SEARCH_DESCRIPTION, memoryUpdateTool, MEMORY_UPDATE_DESCRIPTION } from './memory/index.js';
@@ -70,6 +71,55 @@ export function getToolRegistry(model: string): RegisteredTool[] {
       tool: createScreenStocks(model),
       description: SCREEN_STOCKS_DESCRIPTION,
       compactDescription: 'Screen stocks by financial criteria (P/E, growth, margins, etc.).',
+      concurrencySafe: true,
+    },
+    {
+      name: 'get_options_chain_yahoo',
+      tool: getOptionsChainYahoo,
+      description: 'Fetches options contracts (calls and puts) for a ticker via Yahoo Finance, including strikes, bid/ask, implied volatility, open interest, and volume. Optionally filter by expiration date (YYYY-MM-DD); defaults to the nearest expiry.',
+      compactDescription: 'Yahoo Finance: options chain (calls + puts) with strikes, IV, bid/ask, OI, and volume.',
+      concurrencySafe: true,
+    },
+    {
+      name: 'get_analyst_recommendations_yahoo',
+      tool: getAnalystRecommendationsYahoo,
+      description: "Returns analyst consensus rating, price targets (mean/low/high), number of analysts, and the buy/hold/sell breakdown (strongBuy, buy, hold, sell, strongSell counts) for a ticker via Yahoo Finance.",
+      compactDescription: 'Yahoo Finance: analyst ratings, price targets, and buy/hold/sell consensus for a ticker.',
+      concurrencySafe: true,
+    },
+    {
+      name: 'get_dividend_history_yahoo',
+      tool: getDividendHistoryYahoo,
+      description: 'Returns historical dividend payments for a ticker via Yahoo Finance, with optional start/end date filtering (YYYY-MM-DD). Each record includes the ex-dividend date and payment amount.',
+      compactDescription: 'Yahoo Finance: historical dividend payments with dates and amounts for a ticker.',
+      concurrencySafe: true,
+    },
+    {
+      name: 'get_company_profile_yahoo',
+      tool: getCompanyProfileYahoo,
+      description: 'Returns company metadata via Yahoo Finance: long business description, full-time employee count, website, and key executives (company officers).',
+      compactDescription: 'Yahoo Finance: company description, employee count, website, and executive officers.',
+      concurrencySafe: true,
+    },
+    {
+      name: 'get_income_statement_yahoo',
+      tool: getIncomeStatementYahoo,
+      description: 'Returns annual or quarterly income statement data for a ticker via Yahoo Finance (revenue, gross profit, net income, EBITDA, EPS, etc.). Supports annual and quarterly periods.',
+      compactDescription: 'Yahoo Finance: income statement (annual or quarterly) — revenue, net income, EBITDA, EPS.',
+      concurrencySafe: true,
+    },
+    {
+      name: 'get_balance_sheet_yahoo',
+      tool: getBalanceSheetYahoo,
+      description: 'Returns annual or quarterly balance sheet data for a ticker via Yahoo Finance (total assets, liabilities, equity, cash, debt, etc.). Supports annual and quarterly periods.',
+      compactDescription: 'Yahoo Finance: balance sheet (annual or quarterly) — assets, liabilities, equity, cash, debt.',
+      concurrencySafe: true,
+    },
+    {
+      name: 'get_cash_flow_yahoo',
+      tool: getCashFlowYahoo,
+      description: 'Returns annual or quarterly cash flow statement data for a ticker via Yahoo Finance (operating cash flow, capex, free cash flow, dividends paid, etc.). Supports annual and quarterly periods.',
+      compactDescription: 'Yahoo Finance: cash flow statement (annual or quarterly) — OCF, capex, FCF, dividends paid.',
       concurrencySafe: true,
     },
     {
