@@ -203,8 +203,10 @@ const schema = z.object({
     .string()
     .optional()
     .describe(
-      'For search: the search query (supports X operators like from:, -is:retweet, OR, etc.). ' +
-      'For thread: the root tweet ID.',
+      'For search: the X search query. Space = AND, so OR-expand alternatives and group with ' +
+      'parentheses instead of chaining natural-language words. Operators: `OR` (uppercase), ' +
+      '`( )`, `"exact phrase"`, `$TICKER`, `#hashtag`, `from:user`, `-term` to exclude. ' +
+      'e.g. `(NVDA OR "Nvidia") (chip OR GPU)`. For thread: the root tweet ID.',
     ),
   username: z
     .string()
@@ -214,7 +216,11 @@ const schema = z.object({
     .enum(['likes', 'impressions', 'retweets', 'recent'])
     .optional()
     .default('likes')
-    .describe('Sort order for results (default: likes)'),
+    .describe(
+      'Result ordering (default: likes). `recent` sorts by time server-side. ' +
+      '`likes`/`impressions`/`retweets` re-rank the tweets already fetched (the server returns by ' +
+      'relevancy), so they surface the top of the fetched set, not the top of all of X.',
+    ),
   since: z
     .string()
     .optional()
@@ -224,14 +230,20 @@ const schema = z.object({
     .int()
     .nonnegative()
     .optional()
-    .describe('Filter results to tweets with at least this many likes'),
+    .describe(
+      'Filter results to tweets with at least this many likes. Applied AFTER fetching, so a high ' +
+      'value can empty the results even when matching tweets exist.',
+    ),
   limit: z
     .number()
     .int()
     .min(1)
     .optional()
     .default(15)
-    .describe('Maximum number of results to return (default: 15)'),
+    .describe(
+      'Maximum number of results to return (default: 15). Note: a minimum of 10 tweets is always ' +
+      'fetched per page regardless of this value (X API requirement); results are trimmed to limit.',
+    ),
   pages: z
     .number()
     .int()
@@ -246,7 +258,19 @@ export const xSearchTool = new DynamicStructuredTool({
   name: 'x_search',
   description:
     'Search X/Twitter for real-time public sentiment, news, and expert opinions. ' +
-    'Uses the official X API v2 (read-only).',
+    'Uses the official X API v2 recent search (read-only, last 7 days only).\n' +
+    '\n' +
+    'QUERY SYNTAX (native X operators): a space means AND (all terms must appear), ' +
+    'so do NOT chain many natural-language words — that ANDs them together and usually matches ' +
+    'nothing. Instead use: `OR` (uppercase) for alternatives, `( )` to group, `"exact phrase"` ' +
+    'for multi-word names, `$TICKER` cashtags, `#hashtag`, and `-term` to exclude.\n' +
+    'Prefer a few high-signal terms and OR-expand synonyms/tickers. Examples:\n' +
+    '  (NVDA OR "Nvidia") (chip OR GPU OR "RTX Spark")\n' +
+    '  ($SIE OR "Siemens Energy") (drop OR fall OR selloff)\n' +
+    '\n' +
+    'BEHAVIOR: retweets are auto-excluded (add `is:retweet` to include them). Only the last 7 days ' +
+    'are searchable — an empty result usually means the topic is not being discussed recently, so ' +
+    'reformulate or broaden rather than retrying the same query.',
   schema,
   func: async (input) => {
     try {
@@ -308,6 +332,10 @@ export const xSearchTool = new DynamicStructuredTool({
   },
 });
 
+// NOTE: This constant is currently UNUSED — it was injected into the system prompt by the now-deleted
+// buildToolDescriptions(); the prompt builder switched to compact one-liners. The canonical, live
+// guidance the LLM actually reads lives in the `description` and `.describe()` fields above (sent via
+// bindTools()). Keep this in sync or remove it if it stays unused.
 export const X_SEARCH_DESCRIPTION = `
 Search X/Twitter for real-time public sentiment, market opinions, breaking news, and expert takes.
 Uses the official X API v2 (read-only, last 7 days).
