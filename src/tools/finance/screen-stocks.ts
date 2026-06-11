@@ -6,37 +6,6 @@ import { formatToolResult } from '../types.js';
 import { getCurrentDate } from '../../agent/prompts.js';
 import { api } from './api.js';
 
-/**
- * Rich description for the screen_stocks tool.
- * Used in the system prompt to guide the LLM on when and how to use this tool.
- */
-export const SCREEN_STOCKS_DESCRIPTION = `
-Screens for stocks matching financial criteria. Takes a natural language query describing the screening criteria and returns matching tickers with their metric values.
-
-## When to Use
-
-- Finding stocks by financial criteria (e.g., "P/E below 15 and revenue growth above 20%")
-- Screening for value, growth, dividend, or quality stocks
-- Filtering the market by valuation ratios, profitability metrics, or growth rates
-- Filtering by sector or industry (e.g., "health care stocks", "oil and gas companies")
-- Finding stocks matching a specific investment thesis
-
-## When NOT to Use
-
-- Looking up a specific company's financials (use get_financials)
-- Current stock prices or market data (use get_market_data)
-- SEC filing content (use read_filings)
-- General web searches (use web_search)
-
-## Usage Notes
-
-- Call ONCE with the complete natural language query describing your screening criteria
-- The tool translates your criteria into exact API filters automatically
-- Returns matching tickers with the metric values used for screening
-- Supports operators: gt, gte, lt, lte, eq, in
-- For range queries (e.g., "between 10 and 20"), use two filters: gte + lte
-`.trim();
-
 // In-memory cache for screener filters (static model fields, rarely change)
 let cachedFilters: Record<string, unknown> | null = null;
 

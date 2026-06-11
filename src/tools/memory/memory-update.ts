@@ -3,36 +3,6 @@ import { z } from 'zod';
 import { MemoryManager } from '../../memory/index.js';
 import { formatToolResult } from '../types.js';
 
-export const MEMORY_UPDATE_DESCRIPTION = `
-Add, edit, or delete persistent memory entries.
-
-## When to Use
-
-- When the user says "remember", "note", "save", or asks you to store something for later
-- When the user asks you to update, correct, or change an existing memory
-- When the user asks to forget or remove something from memory
-- To persist durable facts, preferences, or decisions across sessions
-
-## When NOT to Use
-
-- For workspace project files (use \`write_file\` / \`edit_file\`)
-- For temporary scratchpad data that does not need to persist
-
-## Usage
-
-For the common case (remembering something), just pass \`content\`. Action defaults to "append" and file defaults to long-term memory (MEMORY.md). Only pass \`action\` and \`file\` when you need something other than the defaults.
-
-- **append** (default): Add new content. Requires \`content\`.
-- **edit**: Find-and-replace text. Requires \`old_text\` and \`new_text\`.
-- **delete**: Remove specific text. Requires \`old_text\`.
-
-## File Aliases
-
-- \`"long_term"\` (default) -> MEMORY.md (durable facts, preferences)
-- \`"daily"\` -> today's YYYY-MM-DD.md
-- Or specify a filename directly (e.g. \`"2026-03-08.md"\`)
-`.trim();
-
 const memoryUpdateSchema = z.object({
   content: z
     .string()

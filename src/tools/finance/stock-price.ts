@@ -3,10 +3,6 @@ import { z } from 'zod';
 import { api } from './api.js';
 import { formatToolResult } from '../types.js';
 
-export const STOCK_PRICE_DESCRIPTION = `
-Fetches current stock price snapshots for equities, including open, high, low, close prices, volume, and market cap. Powered by Financial Datasets.
-`.trim();
-
 const StockPriceInputSchema = z.object({
   ticker: z
     .string()
@@ -16,7 +12,7 @@ const StockPriceInputSchema = z.object({
 export const getStockPrice = new DynamicStructuredTool({
   name: 'get_stock_price',
   description:
-    'Fetches the current stock price snapshot for an equity ticker, including open, high, low, close prices, volume, and market cap.',
+    'Fetches the current stock price snapshot for a US-listed equity ticker, including open, high, low, close prices, volume, and market cap. US equities only — does NOT cover non-US/European listings (LSE, XETRA, Euronext, etc.); use get_price_yahoo for those.',
   schema: StockPriceInputSchema,
   func: async (input) => {
     const ticker = input.ticker.trim().toUpperCase();

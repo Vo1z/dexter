@@ -4,33 +4,6 @@ import { z } from 'zod';
 import { getSkill, discoverSkills } from '../skills/index.js';
 
 /**
- * Rich description for the skill tool.
- * Used in the system prompt to guide the LLM on when and how to use this tool.
- */
-export const SKILL_TOOL_DESCRIPTION = `
-Execute a skill to get specialized instructions for complex tasks.
-
-## When to Use
-
-- When the user's query matches an available skill's description
-- For complex workflows that benefit from structured guidance (e.g., DCF valuation, financial reports)
-- When you need step-by-step instructions for a specialized task
-
-## When NOT to Use
-
-- For simple queries that don't require specialized workflows
-- When no available skill matches the task
-- If you've already invoked the skill for this query (don't invoke twice)
-
-## Usage Notes
-
-- Invoke the skill IMMEDIATELY when relevant, as your first action
-- The skill returns instructions that you should follow to complete the task
-- Use the skill name exactly as listed in Available Skills
-- Pass any relevant arguments (like ticker symbols) via the args parameter
-`.trim();
-
-/**
  * Skill invocation tool.
  * Loads and returns skill instructions for the agent to follow.
  */

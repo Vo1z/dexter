@@ -8,43 +8,6 @@ import { getCurrentDate } from '../../agent/prompts.js';
 import { withTimeout, SUB_TOOL_TIMEOUT_MS } from './utils.js';
 import { FINANCIAL_FORMATTERS } from './formatters.js';
 
-/**
- * Rich description for the get_financials tool.
- * Used in the system prompt to guide the LLM on when and how to use this tool.
- */
-export const GET_FINANCIALS_DESCRIPTION = `
-Intelligent meta-tool for retrieving company financial data. Takes a natural language query and automatically routes to appropriate financial data sources.
-
-## When to Use
-
-- Company facts (sector, industry, market cap, number of employees, listing date, exchange, location, weighted average shares, website)
-- Company financials (income statements, balance sheets, cash flow statements)
-- Financial metrics and key ratios (P/E ratio, market cap, EPS, dividend yield, enterprise value, ROE, ROA, margins)
-- Historical metrics and trend analysis across multiple periods
-- Financial segment breakdowns (revenue, margins, etc. by product / geography)
-- Earnings data (EPS/revenue beat-miss, earnings surprises, latest earnings feed)
-- Multi-company comparisons (pass the full query, it handles routing internally)
-
-## When NOT to Use
-
-- Stock or cryptocurrency prices (use get_market_data instead)
-- Company news or insider trading activity (use get_market_data instead)
-- General web searches or non-financial topics (use web_search instead)
-- Questions that don't require external financial data (answer directly from knowledge)
-- Non-public company information
-- Real-time trading or order execution
-- Reading SEC filing content (use read_filings instead)
-- Stock screening by criteria (use stock_screener)
-
-## Usage Notes
-
-- Call ONCE with the complete natural language query - the tool handles complexity internally
-- For comparisons like "compare AAPL vs MSFT revenue", pass the full query as-is
-- Handles ticker resolution automatically (Apple -> AAPL, Microsoft -> MSFT)
-- Handles date inference (e.g., "last quarter", "past 5 years", "YTD")
-- Returns structured JSON data with source URLs for verification
-`.trim();
-
 /** Format snake_case tool name to Title Case for progress messages */
 function formatSubToolName(name: string): string {
   return name.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');

@@ -1,0 +1,6 @@
+[test]
+# Register shared module mocks before any test file is imported. Needed because
+# yahoo.ts instantiates a YahooFinance client at module-eval time, so the mock
+# must be in place before the first transitive import of yahoo.ts (see
+# src/test-support/yahoo-finance-mock.ts).
+preload = ["./src/test-support/yahoo-finance-mock.ts"]

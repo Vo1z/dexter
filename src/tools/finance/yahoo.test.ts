@@ -1,23 +1,18 @@
-import { describe, test, expect, mock, beforeEach } from 'bun:test';
+import { describe, test, expect, beforeEach } from 'bun:test';
 
-// ---------------------------------------------------------------------------
-// Module mock — must be declared before importing the tools under test
-// ---------------------------------------------------------------------------
+// The yahoo-finance2 module mock is registered globally via bunfig.toml
+// `[test].preload` (src/test-support/yahoo-finance-mock.ts) so it is in place
+// regardless of which test file loads yahoo.ts first. We import the mock
+// handles here to configure and reset them per-test.
+import {
+  mockQuote,
+  mockOptions,
+  mockQuoteSummary,
+  mockHistorical,
+} from '../../test-support/yahoo-finance-mock.js';
 
-const mockOptions = mock(async () => ({ calls: [], puts: [] }));
-const mockQuoteSummary = mock(async () => ({}));
-const mockHistorical = mock(async () => []);
-
-mock.module('yahoo-finance2', () => ({
-  default: class {
-    options = mockOptions;
-    quoteSummary = mockQuoteSummary;
-    historical = mockHistorical;
-  },
-}));
-
-// Imported after mock.module so they pick up the stub
-const {
+import {
+  getPriceYahoo,
   getOptionsChainYahoo,
   getAnalystRecommendationsYahoo,
   getDividendHistoryYahoo,
@@ -25,7 +20,7 @@ const {
   getIncomeStatementYahoo,
   getBalanceSheetYahoo,
   getCashFlowYahoo,
-} = await import('./yahoo.js');
+} from './yahoo.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -36,9 +31,79 @@ function parseOutput(raw: string): { data: unknown; sourceUrls?: string[] } {
 }
 
 beforeEach(() => {
+  mockQuote.mockReset();
   mockOptions.mockReset();
   mockQuoteSummary.mockReset();
   mockHistorical.mockReset();
+});
+
+// ---------------------------------------------------------------------------
+// get_price_yahoo
+// ---------------------------------------------------------------------------
+
+describe('get_price_yahoo', () => {
+  test('happy path — returns curated snapshot for a European ticker', async () => {
+    mockQuote.mockResolvedValueOnce({
+      symbol: 'VOW.DE',
+      longName: 'Volkswagen AG',
+      currency: 'EUR',
+      fullExchangeName: 'XETRA',
+      marketState: 'REGULAR',
+      regularMarketPrice: 95.5,
+      regularMarketOpen: 94.2,
+      regularMarketDayHigh: 96.1,
+      regularMarketDayLow: 93.8,
+      regularMarketPreviousClose: 94.0,
+      regularMarketChange: 1.5,
+      regularMarketChangePercent: 1.6,
+      regularMarketVolume: 1234567,
+      marketCap: 56000000000,
+      fiftyTwoWeekHigh: 130.0,
+      fiftyTwoWeekLow: 84.0,
+    } as never);
+
+    const raw = await getPriceYahoo.invoke({ ticker: 'vow.de' });
+    const out = parseOutput(raw);
+    const data = out.data as Record<string, unknown>;
+
+    expect(data.symbol).toBe('VOW.DE');
+    expect(data.currency).toBe('EUR');
+    expect(data.exchange).toBe('XETRA');
+    expect(data.regularMarketPrice).toBe(95.5);
+    expect((out.sourceUrls as string[])[0]).toContain('VOW.DE');
+  });
+
+  test('uppercases the ticker before querying', async () => {
+    mockQuote.mockResolvedValueOnce({ symbol: 'BP.L' } as never);
+    await getPriceYahoo.invoke({ ticker: 'bp.l' });
+
+    const callArgs = mockQuote.mock.calls[0] as unknown[];
+    expect(callArgs[0]).toBe('BP.L');
+  });
+
+  test('falls back to shortName and exchange when long fields are missing', async () => {
+    mockQuote.mockResolvedValueOnce({
+      symbol: 'AAPL',
+      shortName: 'Apple Inc.',
+      exchange: 'NMS',
+      regularMarketPrice: 200,
+    } as never);
+
+    const raw = await getPriceYahoo.invoke({ ticker: 'AAPL' });
+    const data = parseOutput(raw).data as Record<string, unknown>;
+
+    expect(data.name).toBe('Apple Inc.');
+    expect(data.exchange).toBe('NMS');
+  });
+
+  test('error path — returns error in data', async () => {
+    mockQuote.mockRejectedValueOnce(new Error('quote failed') as never);
+
+    const raw = await getPriceYahoo.invoke({ ticker: 'AAPL' });
+    const out = parseOutput(raw);
+
+    expect((out.data as { error: string }).error).toBe('quote failed');
+  });
 });
 
 // ---------------------------------------------------------------------------

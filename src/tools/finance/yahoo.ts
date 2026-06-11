@@ -1,7 +1,8 @@
 import { DynamicStructuredTool } from '@langchain/core/tools';
 import { z } from 'zod';
 import YahooFinance from 'yahoo-finance2';
-const yahooFinance = new YahooFinance();
+// suppressNotices: silence the library's one-time survey notice so it never leaks into CLI output.
+const yahooFinance = new YahooFinance({ suppressNotices: ['yahooSurvey'] });
 import type { QuoteSummaryResult } from 'yahoo-finance2/modules/quoteSummary-iface';
 import { formatToolResult } from '../types.js';
 
@@ -10,6 +11,53 @@ import { formatToolResult } from '../types.js';
 function asQSR(raw: unknown): QuoteSummaryResult {
   return raw as QuoteSummaryResult;
 }
+
+// ---------------------------------------------------------------------------
+// get_price_yahoo
+// ---------------------------------------------------------------------------
+
+const PriceInputSchema = z.object({
+  ticker: z
+    .string()
+    .describe(
+      "The stock ticker symbol. Use Yahoo Finance suffixes for non-US listings, e.g. 'AAPL' (US), 'BP.L' (London), 'VOW.DE' (Frankfurt/XETRA), 'AIR.PA' (Euronext Paris), 'ASML.AS' (Amsterdam), 'NESN.SW' (Switzerland).",
+    ),
+});
+
+export const getPriceYahoo = new DynamicStructuredTool({
+  name: 'get_price_yahoo',
+  description:
+    "Fetches a current price snapshot for a stock via Yahoo Finance, including price, day open/high/low, previous close, change, volume, market cap, 52-week high/low, currency, and exchange. Works for global listings (US, European, and other exchanges) using Yahoo ticker suffixes (e.g. 'BP.L', 'VOW.DE', 'AIR.PA'). Prefer this over get_stock_price for non-US (e.g. European) equities. Quotes may be delayed ~15 minutes.",
+  schema: PriceInputSchema,
+  func: async (input) => {
+    const ticker = input.ticker.trim().toUpperCase();
+    const url = `https://finance.yahoo.com/quote/${ticker}/`;
+    try {
+      const q = (await yahooFinance.quote(ticker)) as unknown as Record<string, unknown>;
+      const data = {
+        symbol: q.symbol,
+        name: q.longName ?? q.shortName,
+        currency: q.currency,
+        exchange: q.fullExchangeName ?? q.exchange,
+        marketState: q.marketState,
+        regularMarketPrice: q.regularMarketPrice,
+        regularMarketOpen: q.regularMarketOpen,
+        regularMarketDayHigh: q.regularMarketDayHigh,
+        regularMarketDayLow: q.regularMarketDayLow,
+        regularMarketPreviousClose: q.regularMarketPreviousClose,
+        regularMarketChange: q.regularMarketChange,
+        regularMarketChangePercent: q.regularMarketChangePercent,
+        regularMarketVolume: q.regularMarketVolume,
+        marketCap: q.marketCap,
+        fiftyTwoWeekHigh: q.fiftyTwoWeekHigh,
+        fiftyTwoWeekLow: q.fiftyTwoWeekLow,
+      };
+      return formatToolResult(data, [url]);
+    } catch (err) {
+      return formatToolResult({ error: (err as Error).message });
+    }
+  },
+});
 
 // ---------------------------------------------------------------------------
 // get_options_chain_yahoo

@@ -8,45 +8,6 @@ import { getCurrentDate } from '../../agent/prompts.js';
 import { withTimeout, SUB_TOOL_TIMEOUT_MS } from './utils.js';
 import { MARKET_DATA_FORMATTERS } from './formatters.js';
 
-/**
- * Rich description for the get_market_data tool.
- * Used in the system prompt to guide the LLM on when and how to use this tool.
- */
-export const GET_MARKET_DATA_DESCRIPTION = `
-Intelligent meta-tool for retrieving market data including prices, news, and insider activity. Takes a natural language query and automatically routes to appropriate market data sources.
-
-## When to Use
-
-- Current stock price snapshots (price, market cap, volume, 52-week high/low)
-- Historical stock prices over date ranges
-- Available stock ticker lookup
-- Current cryptocurrency price snapshots
-- Historical cryptocurrency prices over date ranges
-- Available crypto ticker lookup
-- Multi-asset price comparisons
-- Company news and recent headlines
-- Broad market news (macro, rates, earnings, geopolitics)
-- Insider trading activity
-- Institutional holdings (SEC 13F — who holds a security, what a filer holds)
-- Price move explanations ("why did X go up/down" → combines price + news)
-
-## When NOT to Use
-
-- Company financials like income statements, balance sheets, cash flow (use get_financials)
-- Financial metrics and key ratios (use get_financials)
-- SEC filings (use read_filings)
-- Stock screening by criteria (use stock_screener)
-- General web searches (use web_search)
-
-## Usage Notes
-
-- Call ONCE with the complete natural language query - the tool handles complexity internally
-- Handles ticker resolution automatically (Apple -> AAPL, Bitcoin -> BTC)
-- Handles date inference (e.g., "last month", "past year", "YTD")
-- For "what ticker is X?" queries, this tool can look up available tickers
-- Returns structured JSON data with source URLs for verification
-`.trim();
-
 /** Format snake_case tool name to Title Case for progress messages */
 function formatSubToolName(name: string): string {
   return name.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');

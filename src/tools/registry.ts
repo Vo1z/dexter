@@ -1,35 +1,29 @@
 import { StructuredToolInterface } from '@langchain/core/tools';
 import { createGetFinancials, createGetMarketData, createReadFilings, createScreenStocks } from './finance/index.js';
-import { exaSearch, perplexitySearch, tavilySearch, langSearch, WEB_SEARCH_DESCRIPTION, xSearchTool, X_SEARCH_DESCRIPTION } from './search/index.js';
+import { exaSearch, perplexitySearch, tavilySearch, langSearch, xSearchTool } from './search/index.js';
 import { createWebSearchTool, type WebSearchProvider } from './search/web-search.js';
 import { getSetting } from '../utils/config.js';
 import type { SearchProviderId } from '../utils/env.js';
-import { skillTool, SKILL_TOOL_DESCRIPTION } from './skill.js';
-import { webFetchTool, WEB_FETCH_DESCRIPTION } from './fetch/web-fetch.js';
-import { browserTool, BROWSER_DESCRIPTION } from './browser/browser.js';
-import { readFileTool, READ_FILE_DESCRIPTION } from './filesystem/read-file.js';
-import { writeFileTool, WRITE_FILE_DESCRIPTION } from './filesystem/write-file.js';
-import { editFileTool, EDIT_FILE_DESCRIPTION } from './filesystem/edit-file.js';
-import { GET_FINANCIALS_DESCRIPTION } from './finance/get-financials.js';
-import { GET_MARKET_DATA_DESCRIPTION } from './finance/get-market-data.js';
-import { READ_FILINGS_DESCRIPTION } from './finance/read-filings.js';
-import { SCREEN_STOCKS_DESCRIPTION } from './finance/screen-stocks.js';
-import { getOptionsChainYahoo, getAnalystRecommendationsYahoo, getDividendHistoryYahoo, getCompanyProfileYahoo, getIncomeStatementYahoo, getBalanceSheetYahoo, getCashFlowYahoo } from './finance/yahoo.js';
-import { heartbeatTool, HEARTBEAT_TOOL_DESCRIPTION } from './heartbeat/heartbeat-tool.js';
-import { cronTool, CRON_TOOL_DESCRIPTION } from './cron/cron-tool.js';
-import { memoryGetTool, MEMORY_GET_DESCRIPTION, memorySearchTool, MEMORY_SEARCH_DESCRIPTION, memoryUpdateTool, MEMORY_UPDATE_DESCRIPTION } from './memory/index.js';
+import { skillTool } from './skill.js';
+import { webFetchTool } from './fetch/web-fetch.js';
+import { browserTool } from './browser/browser.js';
+import { readFileTool } from './filesystem/read-file.js';
+import { writeFileTool } from './filesystem/write-file.js';
+import { editFileTool } from './filesystem/edit-file.js';
+import { getPriceYahoo, getOptionsChainYahoo, getAnalystRecommendationsYahoo, getDividendHistoryYahoo, getCompanyProfileYahoo, getIncomeStatementYahoo, getBalanceSheetYahoo, getCashFlowYahoo } from './finance/yahoo.js';
+import { heartbeatTool } from './heartbeat/heartbeat-tool.js';
+import { cronTool } from './cron/cron-tool.js';
+import { memoryGetTool, memorySearchTool, memoryUpdateTool } from './memory/index.js';
 import { discoverSkills } from '../skills/index.js';
 
 /**
- * A registered tool with its rich description for system prompt injection.
+ * A registered tool with the metadata needed to bind it and describe it to the LLM.
  */
 export interface RegisteredTool {
   /** Tool name (must match the tool's name property) */
   name: string;
   /** The actual tool instance */
   tool: StructuredToolInterface;
-  /** Rich description for system prompt (includes when to use, when not to use, etc.) */
-  description: string;
   /** 1-2 sentence description for token-optimized system prompts. */
   compactDescription: string;
   /** Whether this tool can safely execute concurrently with other concurrent-safe tools. */
@@ -48,147 +42,132 @@ export function getToolRegistry(model: string): RegisteredTool[] {
     {
       name: 'get_financials',
       tool: createGetFinancials(model),
-      description: GET_FINANCIALS_DESCRIPTION,
       compactDescription: 'Financial statements and metrics. Handles multi-company/multi-metric queries in one call.',
       concurrencySafe: true,
     },
     {
       name: 'get_market_data',
       tool: createGetMarketData(model),
-      description: GET_MARKET_DATA_DESCRIPTION,
       compactDescription: 'Stock/crypto prices, company news, and insider trades. Handles multi-asset queries in one call.',
       concurrencySafe: true,
     },
     {
       name: 'read_filings',
       tool: createReadFilings(model),
-      description: READ_FILINGS_DESCRIPTION,
       compactDescription: 'SEC filings (10-K, 10-Q, 8-K). Extracts and summarizes specific filing sections.',
       concurrencySafe: true,
     },
     {
       name: 'stock_screener',
       tool: createScreenStocks(model),
-      description: SCREEN_STOCKS_DESCRIPTION,
       compactDescription: 'Screen stocks by financial criteria (P/E, growth, margins, etc.).',
+      concurrencySafe: true,
+    },
+    {
+      name: 'get_price_yahoo',
+      tool: getPriceYahoo,
+      compactDescription: 'Yahoo Finance: current price snapshot for global/European stocks (use suffixes like .L, .DE, .PA). Use for non-US equities.',
       concurrencySafe: true,
     },
     {
       name: 'get_options_chain_yahoo',
       tool: getOptionsChainYahoo,
-      description: 'Fetches options contracts (calls and puts) for a ticker via Yahoo Finance, including strikes, bid/ask, implied volatility, open interest, and volume. Optionally filter by expiration date (YYYY-MM-DD); defaults to the nearest expiry.',
       compactDescription: 'Yahoo Finance: options chain (calls + puts) with strikes, IV, bid/ask, OI, and volume.',
       concurrencySafe: true,
     },
     {
       name: 'get_analyst_recommendations_yahoo',
       tool: getAnalystRecommendationsYahoo,
-      description: "Returns analyst consensus rating, price targets (mean/low/high), number of analysts, and the buy/hold/sell breakdown (strongBuy, buy, hold, sell, strongSell counts) for a ticker via Yahoo Finance.",
       compactDescription: 'Yahoo Finance: analyst ratings, price targets, and buy/hold/sell consensus for a ticker.',
       concurrencySafe: true,
     },
     {
       name: 'get_dividend_history_yahoo',
       tool: getDividendHistoryYahoo,
-      description: 'Returns historical dividend payments for a ticker via Yahoo Finance, with optional start/end date filtering (YYYY-MM-DD). Each record includes the ex-dividend date and payment amount.',
       compactDescription: 'Yahoo Finance: historical dividend payments with dates and amounts for a ticker.',
       concurrencySafe: true,
     },
     {
       name: 'get_company_profile_yahoo',
       tool: getCompanyProfileYahoo,
-      description: 'Returns company metadata via Yahoo Finance: long business description, full-time employee count, website, and key executives (company officers).',
       compactDescription: 'Yahoo Finance: company description, employee count, website, and executive officers.',
       concurrencySafe: true,
     },
     {
       name: 'get_income_statement_yahoo',
       tool: getIncomeStatementYahoo,
-      description: 'Returns annual or quarterly income statement data for a ticker via Yahoo Finance (revenue, gross profit, net income, EBITDA, EPS, etc.). Supports annual and quarterly periods.',
       compactDescription: 'Yahoo Finance: income statement (annual or quarterly) — revenue, net income, EBITDA, EPS.',
       concurrencySafe: true,
     },
     {
       name: 'get_balance_sheet_yahoo',
       tool: getBalanceSheetYahoo,
-      description: 'Returns annual or quarterly balance sheet data for a ticker via Yahoo Finance (total assets, liabilities, equity, cash, debt, etc.). Supports annual and quarterly periods.',
       compactDescription: 'Yahoo Finance: balance sheet (annual or quarterly) — assets, liabilities, equity, cash, debt.',
       concurrencySafe: true,
     },
     {
       name: 'get_cash_flow_yahoo',
       tool: getCashFlowYahoo,
-      description: 'Returns annual or quarterly cash flow statement data for a ticker via Yahoo Finance (operating cash flow, capex, free cash flow, dividends paid, etc.). Supports annual and quarterly periods.',
       compactDescription: 'Yahoo Finance: cash flow statement (annual or quarterly) — OCF, capex, FCF, dividends paid.',
       concurrencySafe: true,
     },
     {
       name: 'web_fetch',
       tool: webFetchTool,
-      description: WEB_FETCH_DESCRIPTION,
       compactDescription: 'Fetch and extract content from a URL as markdown. Use when you need full article text beyond headlines.',
       concurrencySafe: true,
     },
     {
       name: 'browser',
       tool: browserTool,
-      description: BROWSER_DESCRIPTION,
       compactDescription: 'JavaScript-rendered pages and interactive navigation. Actions: navigate, snapshot, act, read, close.',
       concurrencySafe: true,
     },
     {
       name: 'read_file',
       tool: readFileTool,
-      description: READ_FILE_DESCRIPTION,
       compactDescription: 'Read a local file by path. Returns file content as text.',
       concurrencySafe: true,
     },
     {
       name: 'write_file',
       tool: writeFileTool,
-      description: WRITE_FILE_DESCRIPTION,
       compactDescription: 'Create or overwrite a file. Requires user approval.',
       concurrencySafe: false,
     },
     {
       name: 'edit_file',
       tool: editFileTool,
-      description: EDIT_FILE_DESCRIPTION,
       compactDescription: 'Edit a file by replacing text. Requires user approval.',
       concurrencySafe: false,
     },
     {
       name: 'heartbeat',
       tool: heartbeatTool,
-      description: HEARTBEAT_TOOL_DESCRIPTION,
       compactDescription: 'View or update the periodic heartbeat checklist (.dexter/HEARTBEAT.md).',
       concurrencySafe: true,
     },
     {
       name: 'cron',
       tool: cronTool,
-      description: CRON_TOOL_DESCRIPTION,
       compactDescription: 'Manage scheduled cron jobs (create, list, update, delete).',
       concurrencySafe: true,
     },
     {
       name: 'memory_search',
       tool: memorySearchTool,
-      description: MEMORY_SEARCH_DESCRIPTION,
       compactDescription: 'Search persistent memory and past conversations for stored facts and preferences.',
       concurrencySafe: true,
     },
     {
       name: 'memory_get',
       tool: memoryGetTool,
-      description: MEMORY_GET_DESCRIPTION,
       compactDescription: 'Read specific memory file sections by line range.',
       concurrencySafe: true,
     },
     {
       name: 'memory_update',
       tool: memoryUpdateTool,
-      description: MEMORY_UPDATE_DESCRIPTION,
       compactDescription: 'Add, edit, or delete persistent memory entries.',
       concurrencySafe: false,
     },
@@ -222,7 +201,6 @@ export function getToolRegistry(model: string): RegisteredTool[] {
     tools.push({
       name: 'web_search',
       tool: createWebSearchTool(orderedProviders),
-      description: WEB_SEARCH_DESCRIPTION,
       compactDescription: 'Search the web for current information. Returns titles, URLs, and snippets.',
       concurrencySafe: true,
     });
@@ -232,7 +210,6 @@ export function getToolRegistry(model: string): RegisteredTool[] {
     tools.push({
       name: 'x_search',
       tool: xSearchTool,
-      description: X_SEARCH_DESCRIPTION,
       compactDescription: 'Search X/Twitter for tweets, profiles, and threads.',
       concurrencySafe: true,
     });
@@ -243,7 +220,6 @@ export function getToolRegistry(model: string): RegisteredTool[] {
     tools.push({
       name: 'skill',
       tool: skillTool,
-      description: SKILL_TOOL_DESCRIPTION,
       compactDescription: 'Invoke a specialized skill workflow (e.g., DCF valuation).',
       concurrencySafe: false,
     });
@@ -269,13 +245,6 @@ export function getTools(model: string): StructuredToolInterface[] {
   return getToolRegistry(model).map((t) => t.tool);
 }
 
-/**
- * Build the tool descriptions section for the system prompt.
- * Formats each tool's rich description with a header.
- *
- * @param model - The model name
- * @returns Formatted string with all tool descriptions
- */
 /**
  * Build compact tool descriptions for token-optimized system prompts.
  * Uses 1-2 sentence descriptions instead of full multi-paragraph ones.

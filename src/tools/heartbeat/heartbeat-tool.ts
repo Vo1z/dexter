@@ -10,29 +10,6 @@ import { loadCronStore, saveCronStore } from '../../cron/store.js';
 const HEARTBEAT_MD_PATH = dexterPath('HEARTBEAT.md');
 const HEARTBEAT_JOB_NAME = 'Heartbeat';
 
-export const HEARTBEAT_TOOL_DESCRIPTION = `
-Manage your periodic heartbeat checklist (.dexter/HEARTBEAT.md).
-The heartbeat runs on a schedule and uses this checklist to decide what to check.
-When you add items, the heartbeat is automatically enabled in the gateway config.
-
-## When to Use
-
-- User asks to add, remove, or change what the heartbeat monitors
-- User asks "what's my heartbeat checking?" or similar
-- User says things like "watch NVDA", "stop checking TSLA", "add a market check"
-
-## Actions
-
-- view: Show the current heartbeat checklist
-- update: Replace the checklist with new content (provide full markdown)
-
-## Update Tips
-
-- Always \`view\` first before \`update\` to see current content
-- Preserve existing items the user didn't ask to change
-- Use markdown checklist format (- item) for clarity
-`.trim();
-
 const heartbeatSchema = z.object({
   action: z.enum(['view', 'update']),
   content: z
