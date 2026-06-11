@@ -2,6 +2,7 @@ import { Agent } from '../agent/agent.js';
 import { InMemoryChatHistory } from '../utils/in-memory-chat-history.js';
 import { createMessageQueue, type MessageQueue, type QueuePriority } from '../utils/message-queue.js';
 import { HEARTBEAT_OK_TOKEN } from './heartbeat/suppression.js';
+import { getProviderDisplayName } from '../utils/env.js';
 import type { AgentEvent } from '../agent/types.js';
 import type { GroupContext } from '../agent/prompts.js';
 
@@ -75,6 +76,9 @@ export async function runAgentForMessage(req: AgentRunRequest): Promise<string> 
   const isolated = req.isolatedSession ?? false;
   const session = isolated ? null : getSession(req.sessionKey, req.model);
   let finalAnswer = '';
+  // Note prepended to the channel reply (not saved to history) when the agent
+  // auto-switches LLM providers mid-run due to an auth failure.
+  let switchNotice = '';
 
   const run = async () => {
     if (session) {
@@ -97,6 +101,8 @@ export async function runAgentForMessage(req: AgentRunRequest): Promise<string> 
       await req.onEvent?.(event);
       if (event.type === 'done') {
         finalAnswer = event.answer;
+      } else if (event.type === 'provider_switched') {
+        switchNotice = `⚠ Switched to ${getProviderDisplayName(event.provider)} (${event.toModel}) — the previous provider's API key failed.`;
       }
     }
 
@@ -121,6 +127,8 @@ export async function runAgentForMessage(req: AgentRunRequest): Promise<string> 
         await req.onEvent?.(event);
         if (event.type === 'done') {
           finalAnswer = event.answer;
+        } else if (event.type === 'provider_switched') {
+          switchNotice = `⚠ Switched to ${getProviderDisplayName(event.provider)} (${event.toModel}) — the previous provider's API key failed.`;
         }
       }
     }
@@ -146,5 +154,5 @@ export async function runAgentForMessage(req: AgentRunRequest): Promise<string> 
   } else {
     await run();
   }
-  return finalAnswer;
+  return switchNotice ? `${switchNotice}\n\n${finalAnswer}` : finalAnswer;
 }

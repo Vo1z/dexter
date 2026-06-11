@@ -27,6 +27,7 @@ import type { GroupContext } from '../agent/prompts.js';
 import { appendFileSync } from 'node:fs';
 import { dexterPath } from '../utils/paths.js';
 import { getSetting } from '../utils/config.js';
+import { resolveUsableModel, persistModelChoice } from '../utils/model-fallback.js';
 
 const LOG_PATH = dexterPath('gateway-debug.log');
 function debugLog(msg: string) {
@@ -216,6 +217,17 @@ async function handleInbound(cfg: GatewayConfig, inbound: WhatsAppInboundMessage
 
 export async function startGateway(params: { configPath?: string } = {}): Promise<GatewayService> {
   const cfg = loadGatewayConfig(params.configPath);
+
+  // Self-heal model selection: if the configured provider has no working key, switch to
+  // one whose key is present and persist it so inbound messages don't fail.
+  const usable = resolveUsableModel();
+  if (usable.noKeyAvailable) {
+    console.error('[gateway] No LLM API key found for any provider — agent calls will fail until a key is set.');
+  } else if (usable.changed) {
+    persistModelChoice(usable.provider, usable.modelId);
+    console.log(`[gateway] Switched provider to ${usable.provider} (${usable.modelId}) — no key for the previously configured provider.`);
+  }
+
   const plugin = createWhatsAppPlugin({
     loadConfig: () => loadGatewayConfig(params.configPath),
     onMessage: async (inbound) => {

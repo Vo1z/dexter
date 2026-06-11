@@ -249,6 +249,18 @@ export interface CompactionEvent {
 }
 
 /**
+ * The active LLM provider failed (auth) and the agent switched to another available
+ * provider, persisted the choice, and is retrying.
+ */
+export interface ProviderSwitchedEvent {
+  type: 'provider_switched';
+  fromModel: string;
+  toModel: string;
+  provider: string;
+  reason: 'auth_error';
+}
+
+/**
  * Agent completed with final result
  */
 export interface DoneEvent {
@@ -280,6 +292,7 @@ export type AgentEvent =
   | MemoryRecalledEvent
   | MemoryFlushEvent
   | StreamProgressEvent
+  | ProviderSwitchedEvent
   | DoneEvent;
 
 /**

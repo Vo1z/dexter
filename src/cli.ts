@@ -37,6 +37,7 @@ import {
 } from './components/index.js';
 import { editorTheme, theme } from './theme.js';
 import { matchCommands, type SlashCommand } from './commands/index.js';
+import { resolveUsableModel, persistModelChoice } from './utils/model-fallback.js';
 import { initSpinner } from './utils/spinner.js';
 
 function truncateForHistory(text: string): string {
@@ -174,6 +175,18 @@ function renderEvent(
   if (event.type === 'compaction' && event.phase === 'end') {
     chatLog.addCompaction(event.success ?? false, event.preCompactTokens, event.postCompactTokens);
   }
+  if (event.type === 'provider_switched') {
+    chatLog.addChild(new Spacer(1));
+    chatLog.addChild(
+      new Text(
+        theme.muted(
+          `⚠ ${event.fromModel} failed (auth) → switched to ${getProviderDisplayName(event.provider)} (${event.toModel})`,
+        ),
+        0,
+        0,
+      ),
+    );
+  }
 }
 
 export async function runCli() {
@@ -188,6 +201,18 @@ export async function runCli() {
     logger.error(message);
     tui.requestRender();
   };
+
+  // Self-heal model selection: if the configured provider has no working key, switch to
+  // one whose key is present and persist it so the next session is fixed.
+  const usable = resolveUsableModel();
+  if (usable.noKeyAvailable) {
+    onError('No LLM API key found for any provider. Set one (e.g. ANTHROPIC_API_KEY) or run /model.');
+  } else if (usable.changed) {
+    persistModelChoice(usable.provider, usable.modelId);
+    logger.info(
+      `[fallback] No key for the configured provider — switched to ${usable.provider} (${usable.modelId}).`,
+    );
+  }
 
   let agentRunner: AgentRunnerController;
   const modelSelection = new ModelSelectionController(onError, () => {

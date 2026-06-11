@@ -8,7 +8,8 @@ import { InMemoryChatHistory } from '../utils/in-memory-chat-history.js';
 import { estimateTokens, getAutoCompactThreshold, KEEP_TOOL_USES } from '../utils/tokens.js';
 import { exceedsSizeCap, persistLargeResult, buildPersistedContent } from '../utils/tool-result-storage.js';
 import { enforceResultBudget } from '../utils/tool-result-budget.js';
-import { formatUserFacingError, isContextOverflowError } from '../utils/errors.js';
+import { formatUserFacingError, isContextOverflowError, isAuthError } from '../utils/errors.js';
+import { findAvailableProvider, persistModelChoice } from '../utils/model-fallback.js';
 import type { AgentConfig, AgentEvent, CompactionEvent, ContextClearedEvent, MicrocompactEvent, QueueDrainEvent, StreamMode, StreamProgressEvent, TokenUsage } from '../agent/types.js';
 import type { MessageQueue } from '../utils/message-queue.js';
 import { compactContext, MAX_CONSECUTIVE_COMPACTION_FAILURES, MIN_TOOL_RESULTS_FOR_COMPACTION } from './compact.js';
@@ -35,7 +36,7 @@ const OVERFLOW_KEEP_ROUNDS = 3;
  * - Per-turn microcompact + threshold-based full compaction
  */
 export class Agent {
-  private readonly model: string;
+  private model: string;
   private readonly maxIterations: number;
   private readonly tools: StructuredToolInterface[];
   private readonly toolMap: Map<string, StructuredToolInterface>;
@@ -45,6 +46,9 @@ export class Agent {
   private readonly memoryEnabled: boolean;
   private readonly messageQueue?: MessageQueue;
   private compactionFailures: number = 0;
+  /** Providers already tried this session, to avoid re-selecting a failing one. */
+  private readonly triedProviders = new Set<string>();
+  private static readonly MAX_PROVIDER_SWITCHES = 3;
 
   private constructor(
     config: AgentConfig,
@@ -155,6 +159,26 @@ export class Agent {
             const removed = this.truncateMessages(messages, OVERFLOW_KEEP_ROUNDS);
             if (removed > 0) {
               yield { type: 'context_cleared', clearedCount: removed, keptCount: OVERFLOW_KEEP_ROUNDS };
+              continue;
+            }
+          }
+
+          // Auth failure on the active provider: switch to another provider whose key is
+          // present, persist the choice, notify, and retry with the new model.
+          if (isAuthError(errorMessage) && this.triedProviders.size < Agent.MAX_PROVIDER_SWITCHES) {
+            this.triedProviders.add(resolveProvider(this.model).id);
+            const fallback = findAvailableProvider(this.triedProviders);
+            if (fallback) {
+              const fromModel = this.model;
+              this.model = fallback.modelId;
+              persistModelChoice(fallback.providerId, fallback.modelId);
+              yield {
+                type: 'provider_switched',
+                fromModel,
+                toModel: fallback.modelId,
+                provider: fallback.providerId,
+                reason: 'auth_error',
+              };
               continue;
             }
           }
